@@ -1,0 +1,107 @@
+{
+  "topics": [
+    {
+      "name": "Supply Chain",
+      "keywords": ["supply chain", "procurement", "logistics", "operations"]
+    },
+    {
+      "name": "Supply Chain Resilience",
+      "keywords": ["supply chain resilience", "disruption", "recovery", "robustness", "risk"]
+    },
+    {
+      "name": "ABM",
+      "keywords": ["agent-based model", "agent based modeling", "simulation", "multi-agent"]
+    },
+    {
+      "name": "Semiconductor Industry",
+      "keywords": ["semiconductor", "chip", "wafer", "foundry", "advanced manufacturing"]
+    }
+  ],
+  "email": {
+    "subject_prefix": "本月 UTD24 / FT50 文献推荐",
+    "top_n": "all"
+  },
+  "search": {
+    "from_publication_date": "last_month",
+    "sort": "relevance_score:desc",
+    "max_results": 500,
+    "page_size": 200,
+    "max_pages_per_topic": 20,
+    "max_no_new_target_pages": 5
+  },
+  "journals": {
+    "UTD24": [
+      "Academy of Management Journal",
+      "Academy of Management Review",
+      "Administrative Science Quarterly",
+      "Information Systems Research",
+      "Journal of Accounting Research",
+      "Journal of Applied Psychology",
+      "Journal of Consumer Research",
+      "Journal of Finance",
+      "Journal of Financial Economics",
+      "Journal of International Business Studies",
+      "Journal of Marketing",
+      "Journal of Marketing Research",
+      "Journal of Operations Management",
+      "Management Science",
+      "Manufacturing & Service Operations Management",
+      "Marketing Science",
+      "MIS Quarterly",
+      "Operations Research",
+      "Organization Science",
+      "Organizational Behavior and Human Decision Processes",
+      "Production and Operations Management",
+      "Review of Accounting Studies",
+      "Strategic Management Journal",
+      "The Accounting Review"
+    ],
+    "FT50": [
+      "Academy of Management Journal",
+      "Academy of Management Review",
+      "Administrative Science Quarterly",
+      "American Economic Review",
+      "Contemporary Accounting Research",
+      "Econometrica",
+      "Entrepreneurship Theory and Practice",
+      "Harvard Business Review",
+      "Human Relations",
+      "Information Systems Research",
+      "Journal of Accounting and Economics",
+      "Journal of Accounting Research",
+      "Journal of Applied Psychology",
+      "Journal of Business Ethics",
+      "Journal of Business Venturing",
+      "Journal of Consumer Psychology",
+      "Journal of Consumer Research",
+      "Journal of Finance",
+      "Journal of Financial and Quantitative Analysis",
+      "Journal of Financial Economics",
+      "Journal of International Business Studies",
+      "Journal of Management",
+      "Journal of Management Information Systems",
+      "Journal of Marketing",
+      "Journal of Marketing Research",
+      "Journal of Operations Management",
+      "Journal of Political Economy",
+      "Journal of the Academy of Marketing Science",
+      "Management Science",
+      "Manufacturing & Service Operations Management",
+      "Marketing Science",
+      "MIS Quarterly",
+      "Operations Research",
+      "Organization Science",
+      "Organizational Behavior and Human Decision Processes",
+      "Production and Operations Management",
+      "Quarterly Journal of Economics",
+      "Research Policy",
+      "Review of Accounting Studies",
+      "Review of Finance",
+      "Review of Financial Studies",
+      "Sloan Management Review",
+      "Strategic Entrepreneurship Journal",
+      "Strategic Management Journal",
+      "The Accounting Review"
+    ]
+  }
+}
