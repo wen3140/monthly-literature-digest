@@ -91,6 +91,33 @@ $env:SMTP_SSL = "false"
 
 运行结果会保存到 `data/` 目录。`data/` 已经被 `.gitignore` 忽略。
 
+## 作为 MCP Server 运行
+
+安装 MCP 依赖：
+
+```powershell
+pip install -r requirements.txt
+```
+
+启动 MCP Server：
+
+```powershell
+python mcp_server.py
+```
+
+当前暴露的工具包括：
+
+- `list_topics`
+- `add_topic`
+- `remove_topic`
+- `get_search_config`
+- `update_search_config`
+- `run_monthly_digest`
+- `list_issues`
+- `preview_latest_digest`
+
+如果你想让支持 MCP 的 AI 客户端帮你查看主题、修改配置、运行月报或预览本地结果，就用这个模式。
+
 ## 安装每月自动任务
 
 ```powershell
