@@ -26,6 +26,7 @@ CHECKSUMS_PATH = DATA_DIR / "checksums.json"
 LOCK_PATH = ROOT / ".lock"
 LOG_PATH = ROOT / "fetch.log"
 OPENALEX_WORKS_URL = "https://api.openalex.org/works"
+OPENALEX_SOURCES_URL = "https://api.openalex.org/sources"
 LOCK_TTL_SECONDS = 10 * 60
 RETAIN_ISSUES = 24
 MAX_RESULTS = 500
@@ -263,11 +264,32 @@ def target_journals(config: dict[str, Any]) -> dict[str, set[str]]:
     return result
 
 
+def journal_entries(config: dict[str, Any]) -> list[dict[str, str]]:
+    journals = config.get("journals", {})
+    if not isinstance(journals, dict):
+        return []
+    entries: list[dict[str, str]] = []
+    seen: set[str] = set()
+    for collection in ("UTD24", "FT50"):
+        values = journals.get(collection, [])
+        if not isinstance(values, list):
+            continue
+        for value in values:
+            name = safe_str(value)
+            key = normalize(name)
+            if not name or f"{collection}:{key}" in seen:
+                continue
+            seen.add(f"{collection}:{key}")
+            entries.append({"collection": collection, "name": name})
+    return entries
+
+
 def search_config(config: dict[str, Any]) -> dict[str, Any]:
     raw = config.get("search")
     if not isinstance(raw, dict):
         raw = {}
     return {
+        "collection_mode": safe_str(raw.get("collection_mode")) or "journal_first",
         "from_publication_date": resolve_from_publication_date(safe_str(raw.get("from_publication_date"))),
         "sort": safe_str(raw.get("sort")) or "relevance_score:desc",
         "max_results": max(1, int(raw.get("max_results", MAX_RESULTS))),
@@ -322,6 +344,48 @@ def request_openalex(api_key: str, contact_email: str, query: str, page: int, op
         return json.loads(response.read().decode("utf-8"))
 
 
+def request_openalex_source(api_key: str, contact_email: str, journal_name: str) -> dict[str, Any]:
+    time.sleep(random.uniform(MIN_REQUEST_DELAY_SECONDS, MAX_REQUEST_DELAY_SECONDS))
+    params = {
+        "search": journal_name,
+        "per-page": "5",
+        "api_key": api_key,
+    }
+    if contact_email:
+        params["mailto"] = contact_email
+    request = urllib.request.Request(
+        f"{OPENALEX_SOURCES_URL}?{urllib.parse.urlencode(params)}",
+        headers={"User-Agent": f"LocalMonthlyLiteratureDigest/1.0 ({contact_email or 'local'})"},
+    )
+    with urllib.request.urlopen(request, timeout=45) as response:
+        return json.loads(response.read().decode("utf-8"))
+
+
+def request_openalex_journal_page(
+    api_key: str,
+    contact_email: str,
+    source_id: str,
+    page: int,
+    options: dict[str, Any],
+) -> dict[str, Any]:
+    time.sleep(random.uniform(MIN_REQUEST_DELAY_SECONDS, MAX_REQUEST_DELAY_SECONDS))
+    params = {
+        "filter": f"type:article,from_publication_date:{options['from_publication_date']},primary_location.source.id:{source_id}",
+        "sort": "publication_date:desc",
+        "per-page": str(options["page_size"]),
+        "page": str(page),
+        "api_key": api_key,
+    }
+    if contact_email:
+        params["mailto"] = contact_email
+    request = urllib.request.Request(
+        f"{OPENALEX_WORKS_URL}?{urllib.parse.urlencode(params)}",
+        headers={"User-Agent": f"LocalMonthlyLiteratureDigest/1.0 ({contact_email or 'local'})"},
+    )
+    with urllib.request.urlopen(request, timeout=45) as response:
+        return json.loads(response.read().decode("utf-8"))
+
+
 def parse_work(work: dict[str, Any], config: dict[str, Any], journal_sets: dict[str, set[str]]) -> dict[str, Any]:
     location = work.get("primary_location") if isinstance(work.get("primary_location"), dict) else {}
     source = location.get("source") if isinstance(location.get("source"), dict) else {}
@@ -354,6 +418,40 @@ def parse_work(work: dict[str, Any], config: dict[str, Any], journal_sets: dict[
     paper["reason"] = build_reason(paper, hits)
     paper["fingerprint"] = fingerprint(paper)
     return {key: paper.get(key, "") for key in (*SAFE_FIELDS, "fingerprint")}
+
+
+def load_source_cache() -> dict[str, str]:
+    cache = read_json(DATA_DIR / "source_cache.json", {})
+    return cache if isinstance(cache, dict) else {}
+
+
+def save_source_cache(cache: dict[str, str]) -> None:
+    atomic_write_json(DATA_DIR / "source_cache.json", cache)
+
+
+def resolve_source_id(api_key: str, contact_email: str, journal_name: str, cache: dict[str, str]) -> str:
+    key = normalize(journal_name)
+    cached = safe_str(cache.get(key))
+    if cached:
+        return cached
+    payload = request_openalex_source(api_key, contact_email, journal_name)
+    results = payload.get("results", [])
+    if not isinstance(results, list):
+        return ""
+    best_id = ""
+    for item in results:
+        if not isinstance(item, dict):
+            continue
+        display_name = safe_str(item.get("display_name"))
+        if normalize(display_name) == key:
+            best_id = safe_str(item.get("id"))
+            break
+        if not best_id:
+            best_id = safe_str(item.get("id"))
+    if best_id:
+        cache[key] = best_id
+        save_source_cache(cache)
+    return best_id
 
 
 def best_topic(paper: dict[str, Any], config: dict[str, Any]) -> tuple[str, list[str]]:
@@ -390,7 +488,7 @@ def build_reason(paper: dict[str, Any], hits: list[str]) -> str:
     return f"{collection_text}; topic match: {hit_text}"
 
 
-def fetch_papers(api_key: str, contact_email: str, config: dict[str, Any]) -> list[dict[str, Any]]:
+def fetch_papers_keyword_first(api_key: str, contact_email: str, config: dict[str, Any], options: dict[str, Any]) -> list[dict[str, Any]]:
     queries = topic_queries(config)
     if not queries:
         fallback = topic_query(config)
@@ -398,7 +496,6 @@ def fetch_papers(api_key: str, contact_email: str, config: dict[str, Any]) -> li
     if not queries:
         raise ValueError("config.json topics are empty.")
     journal_sets = target_journals(config)
-    options = search_config(config)
     papers: list[dict[str, Any]] = []
     seen: set[str] = set()
     for query_name, query in queries:
@@ -450,6 +547,68 @@ def fetch_papers(api_key: str, contact_email: str, config: dict[str, Any]) -> li
             break
     papers.sort(key=lambda item: (int(item.get("score", 0)), safe_str(item.get("date"))), reverse=True)
     return papers
+
+
+def fetch_papers_journal_first(api_key: str, contact_email: str, config: dict[str, Any], options: dict[str, Any]) -> list[dict[str, Any]]:
+    journal_sets = target_journals(config)
+    entries = journal_entries(config)
+    cache = load_source_cache()
+    papers: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for entry in entries:
+        if len(papers) >= options["max_results"]:
+            break
+        journal_name = entry["name"]
+        LOGGER.info("Scanning journal: %s", journal_name)
+        try:
+            source_id = resolve_source_id(api_key, contact_email, journal_name, cache)
+        except (urllib.error.URLError, urllib.error.HTTPError, json.JSONDecodeError, TimeoutError) as error:
+            LOGGER.error("Could not resolve OpenAlex source for %s: %s", journal_name, sanitize_error(error))
+            continue
+        if not source_id:
+            LOGGER.warning("No OpenAlex source found for journal: %s", journal_name)
+            continue
+        empty_pages = 0
+        page = 1
+        while len(papers) < options["max_results"] and page <= options["max_pages_per_topic"]:
+            try:
+                payload = request_openalex_journal_page(api_key, contact_email, source_id, page, options)
+            except urllib.error.HTTPError as error:
+                LOGGER.error("OpenAlex journal scan HTTP error for %s page %d: %s", journal_name, page, sanitize_error(error))
+                break
+            except (urllib.error.URLError, json.JSONDecodeError, TimeoutError) as error:
+                LOGGER.error("OpenAlex journal scan failed for %s: %s", journal_name, sanitize_error(error))
+                break
+            results = payload.get("results", [])
+            if not isinstance(results, list) or not results:
+                empty_pages += 1
+                if empty_pages >= MAX_EMPTY_PAGES:
+                    break
+            else:
+                empty_pages = 0
+            for work in results:
+                if not isinstance(work, dict):
+                    continue
+                paper = parse_work(work, config, journal_sets)
+                if not paper["title"]:
+                    continue
+                digest = safe_str(paper.get("fingerprint"))
+                if digest in seen:
+                    continue
+                seen.add(digest)
+                papers.append(paper)
+                if len(papers) >= options["max_results"]:
+                    break
+            page += 1
+    papers.sort(key=lambda item: (int(item.get("score", 0)), safe_str(item.get("date"))), reverse=True)
+    return papers
+
+
+def fetch_papers(api_key: str, contact_email: str, config: dict[str, Any]) -> list[dict[str, Any]]:
+    options = search_config(config)
+    if safe_str(options.get("collection_mode")).lower() == "keyword_first":
+        return fetch_papers_keyword_first(api_key, contact_email, config, options)
+    return fetch_papers_journal_first(api_key, contact_email, config, options)
 
 def rotate_index_if_needed(index: dict[str, Any]) -> dict[str, Any]:
     issues = index.get("issues", [])

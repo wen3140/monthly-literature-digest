@@ -22,6 +22,7 @@
     "top_n": "all"
   },
   "search": {
+    "collection_mode": "journal_first",
     "from_publication_date": "last_month",
     "sort": "relevance_score:desc",
     "max_results": 500,

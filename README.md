@@ -60,6 +60,7 @@ In `config.json`:
 
 ```json
 "search": {
+  "collection_mode": "journal_first",
   "from_publication_date": "last_month",
   "sort": "relevance_score:desc",
   "max_results": 500,
@@ -83,33 +84,6 @@ Supported `from_publication_date` values:
 ```
 
 Output files are written to `data/`, which is ignored by Git.
-
-## Run As An MCP Server
-
-Install the MCP dependency:
-
-```powershell
-pip install -r requirements.txt
-```
-
-Start the server:
-
-```powershell
-python mcp_server.py
-```
-
-The server exposes tools such as:
-
-- `list_topics`
-- `add_topic`
-- `remove_topic`
-- `get_search_config`
-- `update_search_config`
-- `run_monthly_digest`
-- `list_issues`
-- `preview_latest_digest`
-
-Use this mode when you want an MCP-compatible AI client to inspect topics, update configuration, run the digest, or preview local results.
 
 ## Install Monthly Windows Task
 

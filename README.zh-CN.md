@@ -67,6 +67,7 @@ $env:SMTP_SSL = "false"
 
 ```json
 "search": {
+  "collection_mode": "journal_first",
   "from_publication_date": "last_month",
   "sort": "relevance_score:desc",
   "max_results": 500,
@@ -75,6 +76,11 @@ $env:SMTP_SSL = "false"
   "max_no_new_target_pages": 5
 }
 ```
+
+`collection_mode` 支持：
+
+- `journal_first`：默认模式。先逐本扫描 UTD24 / FT50 期刊，再按主题打分，更全面但更慢。
+- `keyword_first`：先按关键词搜索，再筛选目标期刊，更快但更容易漏文献。
 
 `from_publication_date` 支持：
 
